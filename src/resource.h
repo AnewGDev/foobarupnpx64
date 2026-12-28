@@ -1,0 +1,10 @@
+#pragma once
+
+#define IDD_PREFERENCES 101
+#define IDC_HOST 1001
+#define IDC_PORT 1002
+#define IDC_PASSWORD 1003
+#define IDC_PLAYLIST 1004
+#define IDC_FOLDER 1005
+#define IDC_TEST 1006
+#define IDC_TEST_RESULT 1007

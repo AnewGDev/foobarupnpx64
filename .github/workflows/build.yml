@@ -1,0 +1,36 @@
+name: Build
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y mpd flac
+      - run: cmake -B build && cmake --build build && ctest --test-dir build --output-on-failure
+
+  component:
+    runs-on: windows-latest
+    env:
+      SDK: SDK-2026-12-03.7z
+      SDK_SHA256: 76c028ca824ef3ffd8f1339ea98c9cceebfce7f47aa5416ae0cdee7277e26150
+    steps:
+      - uses: actions/checkout@v4
+      - name: SDK foobar2000
+        shell: bash
+        run: |
+          curl -fsSLO "https://www.foobar2000.org/downloads/$SDK"
+          echo "$SDK_SHA256 *$SDK" | sha256sum -c
+          7z x -osdk "$SDK"
+      - run: cmake -B build -A x64
+      - run: cmake --build build --config Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: foo_mpd
+          path: build/foo_mpd.fb2k-component
+          if-no-files-found: error

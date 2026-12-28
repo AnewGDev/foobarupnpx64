@@ -1,0 +1,48 @@
+#pragma code_page(65001)
+#include <winres.h>
+#include "resource.h"
+#include "version.h"
+
+LANGUAGE LANG_FRENCH, SUBLANG_FRENCH
+
+IDD_PREFERENCES DIALOGEX 0, 0, 332, 288
+STYLE DS_SETFONT | WS_CHILD
+EXSTYLE WS_EX_CONTROLPARENT
+FONT 8, "Microsoft Sans Serif", 400, 0, 0x0
+BEGIN
+    LTEXT "Adresse du serveur MPD :", IDC_STATIC, 7, 9, 104, 8
+    EDITTEXT IDC_HOST, 114, 7, 140, 13, ES_AUTOHSCROLL
+    LTEXT "Port :", IDC_STATIC, 262, 9, 22, 8
+    EDITTEXT IDC_PORT, 286, 7, 38, 13, ES_AUTOHSCROLL | ES_NUMBER
+    LTEXT "Mot de passe (facultatif) :", IDC_STATIC, 7, 27, 104, 8
+    EDITTEXT IDC_PASSWORD, 114, 25, 140, 13, ES_AUTOHSCROLL | ES_PASSWORD
+    LTEXT "Playlist des favoris :", IDC_STATIC, 7, 45, 104, 8
+    EDITTEXT IDC_PLAYLIST, 114, 43, 140, 13, ES_AUTOHSCROLL
+    LTEXT "Dossier de musique du Pi :", IDC_STATIC, 7, 63, 104, 8
+    EDITTEXT IDC_FOLDER, 114, 61, 210, 13, ES_AUTOHSCROLL
+    LTEXT "Le dossier « music_directory » de MPD, tel que Windows le voit, par exemple \\\\raspberrypi\\musique ou Z:\\. Les morceaux situés ailleurs sont recherchés dans MPD par artiste, album et titre.", IDC_STATIC, 114, 77, 210, 34
+    PUSHBUTTON "Tester la connexion", IDC_TEST, 114, 116, 90, 14
+    LTEXT "", IDC_TEST_RESULT, 114, 135, 210, 50, SS_NOPREFIX
+END
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION FOO_MPD_VERSION_RC
+PRODUCTVERSION FOO_MPD_VERSION_RC
+FILETYPE VFT_DLL
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040C04B0"
+        BEGIN
+            VALUE "FileDescription", "Favoris MPD pour foobar2000"
+            VALUE "FileVersion", FOO_MPD_VERSION
+            VALUE "OriginalFilename", "foo_mpd.dll"
+            VALUE "ProductName", "foo_mpd"
+            VALUE "ProductVersion", FOO_MPD_VERSION
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x040C, 1200
+    END
+END
