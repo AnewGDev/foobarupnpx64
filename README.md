@@ -1,47 +1,47 @@
-# foo_mpd : favoris MPD pour foobar2000 x64
+# foo_mpd: MPD favorites for foobar2000 x64
 
-Composant pour foobar2000 2.0 ou plus récent (64 bits) qui envoie des morceaux choisis dans foobar2000 vers un serveur [MPD](https://www.musicpd.org/), par exemple sur un Raspberry Pi sous Debian.
+A component for foobar2000 2.0 or newer (64-bit) that sends tracks picked in foobar2000 to an [MPD](https://www.musicpd.org/) server, for example a Raspberry Pi running Debian.
 
-Clic droit sur des morceaux, puis **MPD** :
+Right-click some tracks, then **MPD**:
 
-- **Add to favorites** / **Remove from favorites** : modifie une playlist enregistrée sur le serveur MPD, donc visible dans tous les clients MPD.
-- **Play on MPD (replaces the queue)** / **Add to MPD queue** : lit les morceaux sur le Pi, ou les ajoute à la file d'attente.
+- **Add to favorites** / **Remove from favorites**: edits a playlist stored on the MPD server, so every MPD client can see it.
+- **Play on MPD (replaces the queue)** / **Add to MPD queue**: plays the tracks on the Pi, or adds them to its queue.
 
-Menu **Playback > MPD** : **Open MPD favorites** copie les favoris de MPD dans une playlist foobar2000 ; les autres commandes pilotent la lecture (**Play / pause**, **Stop**, **Previous track**, **Next track**). Toutes ces commandes peuvent recevoir un raccourci clavier.
+**Playback > MPD** menu: **Open MPD favorites** copies the MPD favorites to a foobar2000 playlist. The other commands control MPD playback (**Play / pause**, **Stop**, **Previous track**, **Next track**). All these commands can be given a keyboard shortcut.
 
-Le composant parle le protocole de MPD et n'utilise pas UPnP. Le son sort du Pi quand la lecture est lancée sur MPD, et du PC quand elle est lancée normalement dans foobar2000.
+The component speaks the MPD protocol and doesn't use UPnP. Sound comes out of the Pi when playback is started on MPD, and out of the PC when it is started normally in foobar2000.
 
-## Préparer le Pi
+## Set up the Pi
 
-Dans `/etc/mpd.conf` :
+In `/etc/mpd.conf`:
 
 ```
-music_directory    "/srv/musique"
+music_directory    "/srv/music"
 playlist_directory "/var/lib/mpd/playlists"
 bind_to_address    "any"
 ```
 
-Puis `sudo systemctl restart mpd`. Partagez aussi `music_directory` sur le réseau avec Samba, pour que foobar2000 voie les mêmes fichiers FLAC, et ajoutez ce partage à la médiathèque de foobar2000.
+Then run `sudo systemctl restart mpd`. Also share `music_directory` on the network with Samba, so that foobar2000 sees the same FLAC files, and add that share to the foobar2000 media library.
 
-Sans mot de passe, tout le réseau local peut piloter MPD. Pour en exiger un, utilisez `password` et `default_permissions` dans `mpd.conf`. MPD transmet ce mot de passe en clair sur le réseau, et foobar2000 l'enregistre en clair dans sa configuration.
+Without a password, anyone on the local network can control MPD. To require one, use `password` and `default_permissions` in `mpd.conf`. MPD sends this password over the network in clear text, and foobar2000 stores it in clear text in its configuration.
 
-## Installer et configurer
+## Install and configure
 
-1. Double-cliquez sur `foo_mpd.fb2k-component`, ou passez par **Preferences > Components > Install**.
-2. Dans **Preferences > Tools > MPD Favorites**, indiquez l'adresse du Pi, le port (6600), le nom de la playlist et le dossier de musique tel que Windows le voit (par exemple `\\raspberrypi\musique`).
-3. Cliquez sur **Test connection**.
+1. Double-click `foo_mpd.fb2k-component`, or use **Preferences > Components > Install**.
+2. In **Preferences > Tools > MPD Favorites**, enter the address of the Pi, the port (6600), the playlist name (`Favoris` by default) and the music folder as Windows sees it (for example `\\raspberrypi\music`).
+3. Click **Test connection**.
 
-Un morceau est d'abord reconnu par son chemin dans le dossier de musique. Sinon, il est cherché dans MPD par artiste, album et titre, et n'est retenu que si un seul morceau correspond. Les morceaux introuvables sont listés.
+A track is first identified by its path in the music folder. Otherwise it is looked up in MPD by artist, album and title, and only used if exactly one song matches. Tracks that can't be found are listed.
 
-## Compiler
+## Build
 
-Il faut Visual Studio 2022 ou plus récent (C++), et le [SDK foobar2000](https://www.foobar2000.org/SDK) décompressé dans `sdk/`.
+You need Visual Studio 2022 or newer (C++) with the Windows SDK, and the [foobar2000 SDK](https://www.foobar2000.org/SDK) extracted to `sdk/`.
 
 ```
 cmake -B build -A x64
 cmake --build build --config Release
 ```
 
-Le résultat est `build/foo_mpd.fb2k-component`.
+This produces `build/foo_mpd.fb2k-component`.
 
-Sous Linux, les mêmes commandes sans `-A x64` compilent les tests de la partie MPD. `ctest --test-dir build` les lance sur un vrai serveur MPD temporaire (paquets `mpd` et `flac`).
+On Linux, the same commands without `-A x64` build the tests of the MPD part. `ctest --test-dir build` runs them against a real, temporary MPD server (packages `mpd` and `flac`).

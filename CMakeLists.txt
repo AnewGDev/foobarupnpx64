@@ -19,12 +19,12 @@ endif()
 
 enable_language(RC)
 if(NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
-    message(FATAL_ERROR "foo_mpd se compile en x64 : ajoutez « -A x64 ».")
+    message(FATAL_ERROR "foo_mpd is built for x64: add \"-A x64\".")
 endif()
 
-set(FOOBAR2000_SDK "${CMAKE_SOURCE_DIR}/sdk" CACHE PATH "Dossier du SDK foobar2000 décompressé")
+set(FOOBAR2000_SDK "${CMAKE_SOURCE_DIR}/sdk" CACHE PATH "Folder of the extracted foobar2000 SDK")
 if(NOT EXISTS "${FOOBAR2000_SDK}/foobar2000/SDK/foobar2000.h")
-    message(FATAL_ERROR "SDK foobar2000 introuvable dans ${FOOBAR2000_SDK} (voir README.md).")
+    message(FATAL_ERROR "foobar2000 SDK not found in ${FOOBAR2000_SDK} (see README.md).")
 endif()
 
 add_compile_options(/utf-8 /EHsc /MP)
