@@ -120,7 +120,7 @@ private:
 
     void test() {
         EnableWindow(GetDlgItem(m_wnd, IDC_TEST), FALSE);
-        uSetDlgItemText(m_wnd, IDC_TEST_RESULT, "Connexion en cours...");
+        uSetDlgItemText(m_wnd, IDC_TEST_RESULT, "Connecting...");
         // `self` keeps this object alive. It is moved to the main thread, where it must be destroyed.
         fb2k::splitTask([self = service_ptr_t<PreferencesPage>(this), settings = read()]() mutable {
             std::string result;
@@ -146,7 +146,7 @@ private:
 
 class PreferencesPageEntry : public preferences_page_v3 {
 public:
-    const char* get_name() override { return "Favoris MPD"; }
+    const char* get_name() override { return "MPD Favorites"; }
     GUID get_guid() override { return {0x5b0d6b52, 0x3a7e, 0x4f0c, {0x9d, 0x61, 0x2c, 0x8e, 0x17, 0xa4, 0x90, 0x10}}; }
     GUID get_parent_guid() override { return guid_tools; }
     preferences_page_instance::ptr instantiate(fb2k::hwnd_t parent, preferences_page_callback::ptr callback) override {

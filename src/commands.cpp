@@ -7,23 +7,23 @@
 #include <memory>
 #include <optional>
 
-DECLARE_COMPONENT_VERSION("Favoris MPD", FOO_MPD_VERSION,
-                          "Envoie des favoris de foobar2000 vers un serveur MPD et pilote sa lecture.\n"
+DECLARE_COMPONENT_VERSION("MPD Favorites", FOO_MPD_VERSION,
+                          "Sends favorites from foobar2000 to an MPD server and controls its playback.\n"
                           "https://github.com/AnewGDev/foobarupnpx64");
 VALIDATE_COMPONENT_FILENAME("foo_mpd.dll");
 
 namespace {
 
-constexpr char dialog_title[] = "Favoris MPD";
+constexpr char dialog_title[] = "MPD Favorites";
 
-std::string count_tracks(size_t n) { return std::to_string(n) + (n > 1 ? " morceaux" : " morceau"); }
+std::string count_tracks(size_t n) { return std::to_string(n) + (n > 1 ? " tracks" : " track"); }
 
 // Main thread only.
 class StatusText {
 public:
     // Shows a message in the status bar for a few seconds, and keeps it in the console.
     static void show(const std::string& message) {
-        FB2K_console_formatter() << dialog_title << " : " << message.c_str();
+        FB2K_console_formatter() << dialog_title << ": " << message.c_str();
         if (!s_override.is_valid() && !ui_control::get()->override_status_text_create(s_override)) return;
         s_override->override_text(message.c_str());
         s_timer = SetTimer(nullptr, s_timer, 5000, [](HWND, UINT, UINT_PTR, DWORD) { clear(); });
@@ -55,7 +55,7 @@ void run(std::function<Result(mpd::Client&, const Settings&, const mpd::Progress
          std::function<void(const Result&, const Settings&)> done) {
     const auto settings = Settings::load();
     if (settings.host.empty()) {
-        show_error("Indiquez d'abord l'adresse du serveur MPD dans Preferences > Tools > Favoris MPD.");
+        show_error("Enter the MPD server address first, in Preferences > Tools > MPD Favorites.");
         return;
     }
     struct State {
@@ -117,10 +117,10 @@ void show_report(const mpd::Report& report, std::string summary) {
         return;
     }
     constexpr size_t max_listed = 20;
-    summary += "\n\nIntrouvable dans MPD, ou plusieurs morceaux correspondent (" + count_tracks(report.not_found.size()) + ") :\n";
+    summary += "\n\nNot found in MPD, or several songs match (" + count_tracks(report.not_found.size()) + "):\n";
     for (size_t i = 0; i < report.not_found.size() && i < max_listed; ++i) summary += "- " + report.not_found[i] + "\n";
     if (report.not_found.size() > max_listed) summary += "- ...\n";
-    summary += "\nVérifiez le dossier de musique dans Preferences > Tools > Favoris MPD, et que la base de MPD est à jour.";
+    summary += "\nCheck the music folder in Preferences > Tools > MPD Favorites, and that the MPD database is up to date.";
     popup_message::g_show(summary.c_str(), dialog_title);
 }
 
@@ -138,30 +138,30 @@ struct ContextCommand {
 };
 
 const ContextCommand context_commands[] = {
-    {0x21, "Ajouter aux favoris", "Ajoute les morceaux à la playlist de favoris du serveur MPD.",
+    {0x21, "Add to favorites", "Adds the tracks to the favorites playlist on the MPD server.",
      [](auto& client, auto& tracks, auto& s, auto& progress) {
          return mpd::add_favorites(client, tracks, s.music_folder, s.playlist, progress);
      },
      [](const mpd::Report& r, const Settings& s) {
-         std::string text = "« " + s.playlist + " » : " + count_tracks(r.done) + " en plus";
-         if (r.unchanged) text += ", " + std::to_string(r.unchanged) + " déjà présent(s)";
+         std::string text = "\"" + s.playlist + "\": " + count_tracks(r.done) + " added";
+         if (r.unchanged) text += ", " + std::to_string(r.unchanged) + " already there";
          return text;
      }},
-    {0x22, "Retirer des favoris", "Retire les morceaux de la playlist de favoris du serveur MPD.",
+    {0x22, "Remove from favorites", "Removes the tracks from the favorites playlist on the MPD server.",
      [](auto& client, auto& tracks, auto& s, auto& progress) {
          return mpd::remove_favorites(client, tracks, s.music_folder, s.playlist, progress);
      },
-     [](const mpd::Report& r, const Settings& s) { return "« " + s.playlist + " » : " + count_tracks(r.done) + " en moins"; }},
-    {0x23, "Lire sur MPD (remplace la file)", "Remplace la file d'attente de MPD par ces morceaux et lance la lecture.",
+     [](const mpd::Report& r, const Settings& s) { return "\"" + s.playlist + "\": " + count_tracks(r.done) + " removed"; }},
+    {0x23, "Play on MPD (replaces the queue)", "Replaces the MPD queue with these tracks and starts playback.",
      [](auto& client, auto& tracks, auto& s, auto& progress) {
          return mpd::enqueue(client, tracks, s.music_folder, true, progress);
      },
-     [](const mpd::Report& r, const Settings&) { return "Lecture sur MPD : " + count_tracks(r.done); }},
-    {0x24, "Ajouter à la file de MPD", "Ajoute les morceaux à la fin de la file d'attente de MPD.",
+     [](const mpd::Report& r, const Settings&) { return "Playing on MPD: " + count_tracks(r.done); }},
+    {0x24, "Add to MPD queue", "Adds the tracks to the end of the MPD queue.",
      [](auto& client, auto& tracks, auto& s, auto& progress) {
          return mpd::enqueue(client, tracks, s.music_folder, false, progress);
      },
-     [](const mpd::Report& r, const Settings&) { return "File de MPD : " + count_tracks(r.done) + " en plus"; }},
+     [](const mpd::Report& r, const Settings&) { return "MPD queue: " + count_tracks(r.done) + " added"; }},
 };
 
 class ContextMenu : public contextmenu_item_simple {
@@ -194,12 +194,12 @@ void import_favorites() {
         },
         [](const Uris& uris, const Settings& settings) {
             if (uris.empty()) {
-                StatusText::show("« " + settings.playlist + " » est vide sur MPD");
+                StatusText::show("\"" + settings.playlist + "\" is empty on MPD");
                 return;
             }
             if (settings.music_folder.empty()) {
-                show_error("Pour ouvrir les favoris de MPD dans foobar2000, indiquez le dossier de musique du Pi dans "
-                           "Preferences > Tools > Favoris MPD.");
+                show_error("To open the MPD favorites in foobar2000, enter the music folder in "
+                           "Preferences > Tools > MPD Favorites.");
                 return;
             }
             pfc::list_t<const char*> paths;
@@ -214,8 +214,8 @@ void import_favorites() {
                 nullptr, nullptr, core_api::get_main_window(),
                 process_locations_notify::create([name, expected](metadb_handle_list_cref items) {
                     if (items.get_count() == 0) {
-                        show_error("Aucun favori de MPD n'est accessible depuis Windows. Vérifiez le dossier de musique du Pi dans "
-                                   "Preferences > Tools > Favoris MPD.");
+                        show_error("None of the MPD favorites can be reached from Windows. Check the music folder in "
+                                   "Preferences > Tools > MPD Favorites.");
                         return;
                     }
                     auto api = playlist_manager::get();
@@ -225,7 +225,7 @@ void import_favorites() {
                     api->playlist_clear(playlist);
                     api->playlist_insert_items(playlist, 0, items, pfc::bit_array_false());
                     api->set_active_playlist(playlist);
-                    StatusText::show("Favoris de MPD ouverts : " + std::to_string(items.get_count()) + " sur " + std::to_string(expected));
+                    StatusText::show("MPD favorites opened: " + std::to_string(items.get_count()) + " of " + std::to_string(expected));
                 }));
         });
 }
@@ -238,11 +238,11 @@ struct MainCommand {
 };
 
 constexpr MainCommand main_commands[] = {
-    {0x41, "Ouvrir les favoris de MPD", "Copie la playlist de favoris de MPD dans une playlist foobar2000.", nullptr},
-    {0x42, "Lecture / pause", "Met en pause ou reprend la lecture de MPD.", ""},
-    {0x43, "Arrêter", "Arrête la lecture de MPD.", "stop"},
-    {0x44, "Morceau précédent", "Passe au morceau précédent de la file de MPD.", "previous"},
-    {0x45, "Morceau suivant", "Passe au morceau suivant de la file de MPD.", "next"},
+    {0x41, "Open MPD favorites", "Copies the MPD favorites playlist to a foobar2000 playlist.", nullptr},
+    {0x42, "Play / pause", "Pauses or resumes MPD playback.", ""},
+    {0x43, "Stop", "Stops MPD playback.", "stop"},
+    {0x44, "Previous track", "Goes to the previous track in the MPD queue.", "previous"},
+    {0x45, "Next track", "Goes to the next track in the MPD queue.", "next"},
 };
 
 // "pause" does nothing while MPD is stopped, and "play" doesn't pause.

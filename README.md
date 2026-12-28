@@ -4,10 +4,10 @@ Composant pour foobar2000 2.0 ou plus récent (64 bits) qui envoie des morceaux 
 
 Clic droit sur des morceaux, puis **MPD** :
 
-- **Ajouter aux favoris** / **Retirer des favoris** : modifie une playlist enregistrée sur le serveur MPD, donc visible dans tous les clients MPD.
-- **Lire sur MPD (remplace la file)** / **Ajouter à la file de MPD**.
+- **Add to favorites** / **Remove from favorites** : modifie une playlist enregistrée sur le serveur MPD, donc visible dans tous les clients MPD.
+- **Play on MPD (replaces the queue)** / **Add to MPD queue** : lit les morceaux sur le Pi, ou les ajoute à la file d'attente.
 
-Menu **Playback > MPD** : ouvrir les favoris de MPD dans une playlist foobar2000, lecture / pause, arrêt, morceau précédent ou suivant. Toutes ces commandes peuvent recevoir un raccourci clavier.
+Menu **Playback > MPD** : **Open MPD favorites** copie les favoris de MPD dans une playlist foobar2000 ; les autres commandes pilotent la lecture (**Play / pause**, **Stop**, **Previous track**, **Next track**). Toutes ces commandes peuvent recevoir un raccourci clavier.
 
 Le composant parle le protocole de MPD et n'utilise pas UPnP. Le son sort du Pi quand la lecture est lancée sur MPD, et du PC quand elle est lancée normalement dans foobar2000.
 
@@ -28,8 +28,8 @@ Sans mot de passe, tout le réseau local peut piloter MPD. Pour en exiger un, ut
 ## Installer et configurer
 
 1. Double-cliquez sur `foo_mpd.fb2k-component`, ou passez par **Preferences > Components > Install**.
-2. Dans **Preferences > Tools > Favoris MPD**, indiquez l'adresse du Pi, le port (6600), le nom de la playlist et le dossier de musique tel que Windows le voit (par exemple `\\raspberrypi\musique`).
-3. Cliquez sur **Tester la connexion**.
+2. Dans **Preferences > Tools > MPD Favorites**, indiquez l'adresse du Pi, le port (6600), le nom de la playlist et le dossier de musique tel que Windows le voit (par exemple `\\raspberrypi\musique`).
+3. Cliquez sur **Test connection**.
 
 Un morceau est d'abord reconnu par son chemin dans le dossier de musique. Sinon, il est cherché dans MPD par artiste, album et titre, et n'est retenu que si un seul morceau correspond. Les morceaux introuvables sont listés.
 

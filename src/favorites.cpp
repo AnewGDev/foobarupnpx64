@@ -178,15 +178,15 @@ std::string test_server(Client& client, const std::string& playlist) {
         if (key == "command") allowed.insert(value);
     for (const char* needed : {"lsinfo", "find", "listplaylist", "playlistadd", "playlistdelete", "add", "clear", "play"})
         if (!allowed.count(needed))
-            throw Error(std::string("MPD n'autorise pas la commande « ") + needed + " » : vérifiez le mot de passe et les permissions");
+            throw Error(std::string("MPD doesn't allow the \"") + needed + "\" command: check the password and permissions");
 
     std::string songs = "0";
     for (const auto& [key, value] : client.command("stats"))
         if (key == "songs") songs = value;
     // Fails if playlist_directory isn't set in mpd.conf.
     client.command("listplaylists");
-    return "Connecté à MPD " + client.version() + " : " + songs + " morceaux, " +
-           std::to_string(list_favorites(client, playlist).size()) + " dans « " + playlist + " ».";
+    return "Connected to MPD " + client.version() + ": " + songs + " songs, " +
+           std::to_string(list_favorites(client, playlist).size()) + " in \"" + playlist + "\".";
 }
 
 } // namespace mpd

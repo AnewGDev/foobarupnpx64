@@ -17,7 +17,7 @@ struct Error : std::runtime_error {
 };
 
 struct Aborted : Error {
-    Aborted() : Error("Opération annulée") {}
+    Aborted() : Error("Operation cancelled") {}
 };
 
 // The server answered with "ACK [code@index] {command} message".

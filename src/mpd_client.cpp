@@ -37,7 +37,7 @@ constexpr int send_flags = 0;
 struct NetworkInit {
     NetworkInit() {
         WSADATA data;
-        if (WSAStartup(MAKEWORD(2, 2), &data) != 0) throw Error("Réseau Windows indisponible");
+        if (WSAStartup(MAKEWORD(2, 2), &data) != 0) throw Error("Windows networking is unavailable");
     }
     ~NetworkInit() { WSACleanup(); }
 };
@@ -61,7 +61,7 @@ constexpr size_t max_batch_bytes = 256 * 1024; // MPD's max_command_list_size de
     std::string message = line;
     if (const auto open = line.find('['); open != std::string::npos) code = std::atoi(line.c_str() + open + 1);
     if (const auto brace = line.find("} "); brace != std::string::npos) message = line.substr(brace + 2);
-    throw AckError(code, "MPD : " + message);
+    throw AckError(code, "MPD: " + message);
 }
 
 } // namespace
@@ -69,7 +69,7 @@ constexpr size_t max_batch_bytes = 256 * 1024; // MPD's max_command_list_size de
 std::string quote(std::string_view arg) {
     std::string out = "\"";
     for (const char c : arg) {
-        if (c == '\n' || c == '\r' || c == '\0') throw Error("Caractère interdit dans une commande MPD");
+        if (c == '\n' || c == '\r' || c == '\0') throw Error("Invalid character in an MPD command");
         if (c == '"' || c == '\\') out += '\\';
         out += c;
     }
@@ -87,13 +87,13 @@ std::string filter_quote(std::string_view value) {
 
 Client::Client(const ServerConfig& config, std::function<bool()> aborted)
     : m_aborted(std::move(aborted)), m_timeout_ms(config.timeout_ms) {
-    if (config.host.empty()) throw Error("L'adresse du serveur MPD n'est pas configurée");
+    if (config.host.empty()) throw Error("The MPD server address is not set");
     init_network();
     try {
         connect(config);
         const std::string greeting = read_line();
         constexpr std::string_view prefix = "OK MPD ";
-        if (greeting.compare(0, prefix.size(), prefix) != 0) throw Error("Le serveur contacté n'est pas un serveur MPD");
+        if (greeting.compare(0, prefix.size(), prefix) != 0) throw Error("This server is not an MPD server");
         m_version = greeting.substr(prefix.size());
         if (!config.password.empty()) command("password " + quote(config.password));
     } catch (...) {
@@ -115,7 +115,7 @@ void Client::connect(const ServerConfig& config) {
     hints.ai_socktype = SOCK_STREAM;
     addrinfo* found = nullptr;
     if (getaddrinfo(config.host.c_str(), std::to_string(config.port).c_str(), &hints, &found) != 0 || !found)
-        throw Error("Serveur introuvable : " + config.host);
+        throw Error("Server not found: " + config.host);
     const std::unique_ptr<addrinfo, void (*)(addrinfo*)> addresses(found, [](addrinfo* a) { freeaddrinfo(a); });
 
     for (const addrinfo* a = found; a; a = a->ai_next) {
@@ -139,7 +139,7 @@ void Client::connect(const ServerConfig& config) {
         }
         close();
     }
-    throw Error("Connexion impossible à " + config.host + ":" + std::to_string(config.port));
+    throw Error("Cannot connect to " + config.host + ":" + std::to_string(config.port));
 }
 
 void Client::wait(bool for_write) {
@@ -151,7 +151,7 @@ void Client::wait(bool for_write) {
         fd.fd = static_cast<socket_t>(m_socket);
         fd.events = for_write ? POLLOUT : POLLIN;
         if (poll_socket(&fd, 100) > 0) return; // errors surface in the following send/recv
-        if (clock::now() >= deadline) throw Error("Le serveur MPD ne répond pas");
+        if (clock::now() >= deadline) throw Error("The MPD server is not responding");
     }
 }
 
@@ -161,7 +161,7 @@ void Client::send(std::string_view data) {
         const auto sent = ::send(static_cast<socket_t>(m_socket), data.data(), chunk, send_flags);
         if (sent > 0) data.remove_prefix(static_cast<size_t>(sent));
         else if (would_block()) wait(true);
-        else throw Error("Connexion à MPD perdue");
+        else throw Error("Lost the connection to MPD");
     }
 }
 
@@ -175,13 +175,13 @@ std::string Client::read_line() {
         m_buffer.erase(0, m_buffer_pos);
         m_buffer_pos = 0;
         scanned = m_buffer.size();
-        if (scanned > max_line_length) throw Error("Réponse MPD invalide");
+        if (scanned > max_line_length) throw Error("Invalid response from MPD");
 
         char data[16 * 1024];
         const auto received = ::recv(static_cast<socket_t>(m_socket), data, sizeof(data), 0);
         if (received > 0) m_buffer.append(data, static_cast<size_t>(received));
         else if (received < 0 && would_block()) wait(false);
-        else throw Error("Connexion à MPD perdue");
+        else throw Error("Lost the connection to MPD");
     }
 }
 

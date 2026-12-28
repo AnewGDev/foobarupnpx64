@@ -13,7 +13,7 @@ if(NOT WIN32)
     add_executable(test_favorites tests/test_favorites.cpp)
     target_link_libraries(test_favorites PRIVATE mpd_core)
     enable_testing()
-    add_test(NAME favorites COMMAND ${CMAKE_SOURCE_DIR}/tests/run.sh $<TARGET_FILE:test_favorites>)
+    add_test(NAME favorites COMMAND bash ${CMAKE_SOURCE_DIR}/tests/run.sh $<TARGET_FILE:test_favorites>)
     return()
 endif()
 
