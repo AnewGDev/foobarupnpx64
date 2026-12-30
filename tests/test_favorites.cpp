@@ -3,6 +3,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 
 using namespace mpd;
@@ -68,6 +69,10 @@ int main() {
     r = remove_favorites(client, {by_path}, root, list);
     CHECK(r.done == 0 && r.unchanged == 1);
     CHECK(list_favorites(client, "inexistante").empty());
+    CHECK((list_favorite_songs(client, list) ==
+           std::vector<Song>{{dir + "02 - Piste 2's.flac", "Artiste \"É\"", "L'album", "Piste 2"},
+                             {"Doublons/b.flac", "Artiste \"É\"", "Doublons", "Même titre"}}));
+    CHECK(list_favorite_songs(client, "inexistante").empty());
 
     CHECK(enqueue(client, {by_path, by_tags}, root, true).done == 2);
     CHECK(enqueue(client, {wrong_path}, root, false).done == 1);
@@ -78,6 +83,35 @@ int main() {
         if (k == "playlistlength") length = v;
     }
     CHECK(state == "play" && length == "3");
+
+    // Files added since the last database update
+    namespace fs = std::filesystem;
+    const fs::path music = std::getenv("TEST_MUSIC"), incoming = std::getenv("TEST_NEW");
+    const Track new_nested{root + "\\Nouveau\\CD 1\\a.flac", "", "", "", "", "a"};
+    const Track new_at_root{root + "\\b.flac", "", "", "", "", "b"};
+    const Track new_by_tags{"", "Artiste \"É\"", "Nouveau", "Nouveau C", "3", "c"};
+    fs::create_directories(music / "Nouveau/CD 1");
+    fs::rename(incoming / "a.flac", music / "Nouveau/CD 1/a.flac");
+
+    Client readonly({"127.0.0.1", config.port, ""});
+    CHECK(throws<AckError>([&] { readonly.command("update"); }));
+    r = remove_favorites(client, {new_nested}, root, list);
+    CHECK(!r.database_updated && r.not_found.size() == 1);
+
+    int updates = 0;
+    const Progress progress{{}, [&] { ++updates; }};
+    r = add_favorites(client, {by_path}, root, list, progress);
+    CHECK(r.done == 1 && !r.database_updated && updates == 0);
+    r = add_favorites(client, {new_nested, wrong_path}, root, list, progress);
+    CHECK(r.done == 2 && r.not_found.empty() && r.database_updated && updates == 1);
+    CHECK(list_favorites(client, list)[3] == "Nouveau/CD 1/a.flac"); // the order of the tracks is kept
+
+    fs::rename(incoming / "b.flac", music / "b.flac");
+    r = add_favorites(client, {new_at_root}, root, list, progress);
+    CHECK(r.done == 1 && list_favorites(client, list).back() == "b.flac");
+    fs::rename(incoming / "c.flac", music / "Nouveau/c.flac");
+    r = enqueue(client, {new_by_tags, missing}, root, false, progress);
+    CHECK(r.done == 1 && r.not_found.size() == 1 && r.database_updated);
 
     // Large enough to be split into several command lists
     const std::vector<std::string> many(12000, "add " + quote(dir + "01 - Piste 1's.flac"));

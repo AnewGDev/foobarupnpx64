@@ -39,4 +39,11 @@ for _ in $(seq 50); do
     if ask stats | grep -q 'songs: 5'; then break; fi
     sleep 0.2
 done
+
+# The test moves these into the music folder, where MPD doesn't know them yet.
+export TEST_MUSIC="$work/music" TEST_NEW="$work/new"
+mkdir "$TEST_NEW"
+encode "../new/a.flac" "Nouveau A" "Nouveau" 1
+encode "../new/b.flac" "Nouveau B" "Nouveau" 2
+encode "../new/c.flac" "Nouveau C" "Nouveau" 3
 "$binary"

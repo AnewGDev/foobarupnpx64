@@ -1,6 +1,7 @@
 #include <SDK/foobar2000.h>
 
 #include "favorites.h"
+#include "panel.h"
 #include "settings.h"
 #include "version.h"
 
@@ -68,7 +69,10 @@ void run(std::function<Result(mpd::Client&, const Settings&, const mpd::Progress
         [=](threaded_process_status& status, abort_callback& abort) {
             try {
                 mpd::Client client(settings.server(), [&abort] { return abort.is_aborting(); });
-                state->result = work(client, settings, [&status](size_t n, size_t total) { status.set_progress(n, total); });
+                state->result = work(client, settings, {
+                    [&status](size_t n, size_t total) { status.set_progress(n, total); },
+                    [&status] { status.set_item("MPD is updating its database..."); },
+                });
             } catch (const std::exception& e) {
                 state->error = e.what();
             }
@@ -79,6 +83,7 @@ void run(std::function<Result(mpd::Client&, const Settings&, const mpd::Progress
         });
     threaded_process::g_run_modeless(process,
                                      threaded_process::flag_show_abort | threaded_process::flag_show_progress |
+                                         threaded_process::flag_show_item |
                                          threaded_process::flag_show_delayed,
                                      core_api::get_main_window(), dialog_title);
 }
@@ -120,7 +125,9 @@ void show_report(const mpd::Report& report, std::string summary) {
     summary += "\n\nNot found in MPD, or several songs match (" + count_tracks(report.not_found.size()) + "):\n";
     for (size_t i = 0; i < report.not_found.size() && i < max_listed; ++i) summary += "- " + report.not_found[i] + "\n";
     if (report.not_found.size() > max_listed) summary += "- ...\n";
-    summary += "\nCheck the music folder in Preferences > Tools > MPD Favorites, and that the MPD database is up to date.";
+    summary += "\nCheck the music folder in Preferences > Tools > MPD Favorites";
+    summary += report.database_updated ? ". The MPD database has just been updated, but this didn't help."
+                                       : ", and that the MPD database is up to date.";
     popup_message::g_show(summary.c_str(), dialog_title);
 }
 
@@ -181,6 +188,7 @@ public:
                 return command->work(client, tracks, settings, progress);
             },
             [command](const mpd::Report& report, const Settings& settings) {
+                refresh_panels();
                 show_report(report, command->summary(report, settings));
             });
     }
@@ -193,40 +201,8 @@ void import_favorites() {
             return mpd::list_favorites(client, settings.playlist);
         },
         [](const Uris& uris, const Settings& settings) {
-            if (uris.empty()) {
-                StatusText::show("\"" + settings.playlist + "\" is empty on MPD");
-                return;
-            }
-            if (settings.music_folder.empty()) {
-                show_error("To open the MPD favorites in foobar2000, enter the music folder in "
-                           "Preferences > Tools > MPD Favorites.");
-                return;
-            }
-            pfc::list_t<const char*> paths;
-            std::vector<std::string> storage;
-            for (const auto& uri : uris) storage.push_back(mpd::path_from_uri(uri, settings.music_folder));
-            for (const auto& path : storage) paths.add_item(path.c_str());
-
-            const std::string name = "MPD - " + settings.playlist;
-            const size_t expected = uris.size();
-            playlist_incoming_item_filter_v2::get()->process_locations_async(
-                paths, playlist_incoming_item_filter_v2::op_flag_no_filter | playlist_incoming_item_filter_v2::op_flag_delay_ui,
-                nullptr, nullptr, core_api::get_main_window(),
-                process_locations_notify::create([name, expected](metadb_handle_list_cref items) {
-                    if (items.get_count() == 0) {
-                        show_error("None of the MPD favorites can be reached from Windows. Check the music folder in "
-                                   "Preferences > Tools > MPD Favorites.");
-                        return;
-                    }
-                    auto api = playlist_manager::get();
-                    const size_t playlist = api->find_or_create_playlist(name.c_str());
-                    if (playlist == SIZE_MAX) return;
-                    api->playlist_undo_backup(playlist);
-                    api->playlist_clear(playlist);
-                    api->playlist_insert_items(playlist, 0, items, pfc::bit_array_false());
-                    api->set_active_playlist(playlist);
-                    StatusText::show("MPD favorites opened: " + std::to_string(items.get_count()) + " of " + std::to_string(expected));
-                }));
+            if (uris.empty()) StatusText::show("\"" + settings.playlist + "\" is empty on MPD");
+            else open_in_playlist(uris, settings, {});
         });
 }
 
@@ -284,3 +260,45 @@ mainmenu_group_popup_factory g_main_group(guid_main_group, mainmenu_groups::play
 mainmenu_commands_factory_t<MainMenu> g_main_menu;
 
 } // namespace
+
+void open_in_playlist(const std::vector<std::string>& uris, const Settings& settings, std::optional<size_t> play) {
+    if (settings.music_folder.empty()) {
+        show_error("To open the MPD favorites in foobar2000, enter the music folder in Preferences > Tools > MPD Favorites.");
+        return;
+    }
+    std::vector<std::string> storage;
+    for (const auto& uri : uris) storage.push_back(mpd::path_from_uri(uri, settings.music_folder));
+    pfc::list_t<const char*> paths;
+    for (const auto& path : storage) paths.add_item(path.c_str());
+    pfc::string8 play_path;
+    if (play) filesystem::g_get_canonical_path(storage[*play].c_str(), play_path);
+
+    const std::string name = "MPD - " + settings.playlist;
+    const size_t expected = uris.size();
+    playlist_incoming_item_filter_v2::get()->process_locations_async(
+        paths, playlist_incoming_item_filter_v2::op_flag_no_filter | playlist_incoming_item_filter_v2::op_flag_delay_ui, nullptr,
+        nullptr, core_api::get_main_window(),
+        process_locations_notify::create([name, expected, play_path](metadb_handle_list_cref items) {
+            if (items.get_count() == 0) {
+                show_error("None of the MPD favorites can be reached from Windows. Check the music folder in "
+                           "Preferences > Tools > MPD Favorites.");
+                return;
+            }
+            auto api = playlist_manager::get();
+            const size_t playlist = api->find_or_create_playlist(name.c_str());
+            if (playlist == SIZE_MAX) return;
+            api->playlist_undo_backup(playlist);
+            api->playlist_clear(playlist);
+            api->playlist_insert_items(playlist, 0, items, pfc::bit_array_false());
+            api->set_active_playlist(playlist);
+            StatusText::show("MPD favorites opened: " + std::to_string(items.get_count()) + " of " + std::to_string(expected));
+            if (play_path.is_empty()) return;
+            for (size_t i = 0; i < items.get_count(); ++i) {
+                if (metadb::path_compare(items[i]->get_path(), play_path) != 0) continue;
+                api->playlist_set_focus_item(playlist, i);
+                api->playlist_execute_default_action(playlist, i);
+                return;
+            }
+            show_error("This track can't be reached from Windows.");
+        }));
+}

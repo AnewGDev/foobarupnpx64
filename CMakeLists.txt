@@ -39,7 +39,7 @@ list(FILTER sdk_sources EXCLUDE REGEX "/pfc/(nix-objects|synchro_nix|selftest)\\
 add_library(foobar2000_sdk OBJECT ${sdk_sources})
 target_include_directories(foobar2000_sdk SYSTEM PUBLIC "${FOOBAR2000_SDK}" "${FOOBAR2000_SDK}/foobar2000")
 
-add_library(foo_mpd MODULE src/commands.cpp src/preferences.cpp src/foo_mpd.rc)
+add_library(foo_mpd MODULE src/commands.cpp src/panel.cpp src/preferences.cpp src/foo_mpd.rc)
 target_compile_options(foo_mpd PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/W4>)
 target_link_libraries(foo_mpd PRIVATE mpd_core foobar2000_sdk "${FOOBAR2000_SDK}/foobar2000/shared/shared-x64.lib")
 

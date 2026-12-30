@@ -2,6 +2,7 @@
 #include <SDK/coreDarkMode.h>
 
 #include "favorites.h"
+#include "panel.h"
 #include "resource.h"
 #include "settings.h"
 
@@ -52,6 +53,7 @@ public:
     fb2k::hwnd_t get_wnd() override { return m_wnd; }
     void apply() override {
         read().save();
+        refresh_panels();
         show(Settings::load());
         m_callback->on_state_changed();
     }

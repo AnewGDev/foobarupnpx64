@@ -1,7 +1,10 @@
 #include "favorites.h"
 
 #include <algorithm>
+#include <chrono>
 #include <iterator>
+#include <set>
+#include <thread>
 #include <cstdlib>
 #include <unordered_set>
 
@@ -23,13 +26,13 @@ std::string file_name(const std::string& path) {
     return pos == std::string::npos ? path : path.substr(pos + 1);
 }
 
-struct Song {
+struct Match {
     std::string uri;
     int track = 0;
 };
 
-std::vector<Song> parse_songs(const Response& response) {
-    std::vector<Song> songs;
+std::vector<Match> parse_songs(const Response& response) {
+    std::vector<Match> songs;
     for (const auto& [key, value] : response) {
         if (key == "file") songs.push_back({value});
         else if (key == "Track" && !songs.empty()) songs.back().track = std::atoi(value.c_str());
@@ -49,8 +52,8 @@ bool song_exists(Client& client, const std::string& uri) {
 
 // Keeps only the songs that satisfy the predicate, unless none does.
 template <typename Predicate>
-void narrow(std::vector<Song>& songs, Predicate keep) {
-    std::vector<Song> kept;
+void narrow(std::vector<Match>& songs, Predicate keep) {
+    std::vector<Match> kept;
     std::copy_if(songs.begin(), songs.end(), std::back_inserter(kept), keep);
     if (!kept.empty()) songs = std::move(kept);
 }
@@ -65,19 +68,66 @@ std::optional<std::string> find_by_tags(Client& client, const Track& track) {
     auto songs = parse_songs(client.command("find " + quote(filter + ")")));
 
     if (songs.size() > 1 && !track.path.empty())
-        narrow(songs, [name = file_name(track.path)](const Song& s) { return file_name(s.uri) == name; });
+        narrow(songs, [name = file_name(track.path)](const Match& s) { return file_name(s.uri) == name; });
     if (const int number = std::atoi(track.track_number.c_str()); songs.size() > 1 && number > 0)
-        narrow(songs, [number](const Song& s) { return s.track == number; });
+        narrow(songs, [number](const Match& s) { return s.track == number; });
     if (songs.size() != 1) return {};
     return songs.front().uri;
 }
 
+std::optional<int> database_update_job(Client& client) {
+    for (const auto& [key, value] : client.command("status"))
+        if (key == "updating_db") return std::atoi(value.c_str());
+    return {};
+}
+
+// Makes MPD rescan the folders of the given URIs, or everything if one is empty, and waits until it is done.
+// Returns false if MPD refuses, for example because the password doesn't grant the "control" permission.
+bool update_database(Client& client, const std::vector<std::string>& uris) {
+    constexpr size_t max_folders = 20; // MPD queues at most 32 updates
+    std::set<std::string> targets;
+    for (const auto& uri : uris) {
+        const auto slash = uri.rfind('/');
+        targets.insert(slash == std::string::npos ? uri : uri.substr(0, slash));
+    }
+    if (targets.count("") || targets.size() > max_folders) targets = {""};
+
+    int last_job = 0;
+    try {
+        for (const auto& target : targets)
+            for (const auto& [key, value] : client.command(target.empty() ? "update" : "update " + quote(target)))
+                if (key == "updating_db") last_job = std::atoi(value.c_str());
+    } catch (const AckError&) {
+        return false;
+    }
+    // Jobs run in order, and "status" shows the current one.
+    for (auto job = database_update_job(client); job && *job <= last_job; job = database_update_job(client))
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+    return true;
+}
+
 std::vector<std::string> resolve_all(Client& client, const std::vector<Track>& tracks, const std::string& music_folder,
-                                     Report& report, const Progress& progress) {
+                                     bool update_if_missing, Report& report, const Progress& progress) {
+    std::vector<std::optional<std::string>> found(tracks.size());
+    std::vector<size_t> missing;
+    for (size_t i = 0; i < tracks.size(); ++i) {
+        if (progress.on_track) progress.on_track(i, tracks.size());
+        found[i] = resolve(client, tracks[i], music_folder);
+        if (!found[i]) missing.push_back(i);
+    }
+
+    if (update_if_missing && !missing.empty()) {
+        std::vector<std::string> paths;
+        for (const size_t i : missing) paths.push_back(uri_from_path(tracks[i].path, music_folder).value_or(""));
+        if (progress.on_database_update) progress.on_database_update();
+        report.database_updated = update_database(client, paths);
+        if (report.database_updated)
+            for (const size_t i : missing) found[i] = resolve(client, tracks[i], music_folder);
+    }
+
     std::vector<std::string> uris;
     for (size_t i = 0; i < tracks.size(); ++i) {
-        if (progress) progress(i, tracks.size());
-        if (auto uri = resolve(client, tracks[i], music_folder)) uris.push_back(std::move(*uri));
+        if (found[i]) uris.push_back(std::move(*found[i]));
         else report.not_found.push_back(tracks[i].label);
     }
     return uris;
@@ -119,10 +169,32 @@ std::vector<std::string> list_favorites(Client& client, const std::string& playl
     return uris;
 }
 
+std::vector<Song> list_favorite_songs(Client& client, const std::string& playlist) {
+    std::vector<Song> songs;
+    try {
+        for (const auto& [key, value] : client.command("listplaylistinfo " + quote(playlist))) {
+            if (key == "file") {
+                songs.push_back({value, "", "", ""});
+                continue;
+            }
+            if (songs.empty()) continue;
+            Song& song = songs.back();
+            if (key == "Artist") song.artist += (song.artist.empty() ? "" : ", ") + value;
+            else if (key == "Album") song.album = value;
+            else if (key == "Title") song.title = value;
+        }
+    } catch (const AckError& e) {
+        if (e.code != AckError::no_exist) throw;
+    }
+    for (Song& song : songs)
+        if (song.title.empty()) song.title = file_name(song.uri);
+    return songs;
+}
+
 Report add_favorites(Client& client, const std::vector<Track>& tracks, const std::string& music_folder,
                      const std::string& playlist, const Progress& progress) {
     Report report;
-    const auto uris = resolve_all(client, tracks, music_folder, report, progress);
+    const auto uris = resolve_all(client, tracks, music_folder, true, report, progress);
     const auto existing = list_favorites(client, playlist);
     std::unordered_set<std::string> known(existing.begin(), existing.end());
 
@@ -139,7 +211,7 @@ Report add_favorites(Client& client, const std::vector<Track>& tracks, const std
 Report remove_favorites(Client& client, const std::vector<Track>& tracks, const std::string& music_folder,
                         const std::string& playlist, const Progress& progress) {
     Report report;
-    const auto uris = resolve_all(client, tracks, music_folder, report, progress);
+    const auto uris = resolve_all(client, tracks, music_folder, false, report, progress);
     const std::unordered_set<std::string> wanted(uris.begin(), uris.end());
     const auto existing = list_favorites(client, playlist);
 
@@ -160,7 +232,7 @@ Report remove_favorites(Client& client, const std::vector<Track>& tracks, const 
 Report enqueue(Client& client, const std::vector<Track>& tracks, const std::string& music_folder, bool replace,
                const Progress& progress) {
     Report report;
-    const auto uris = resolve_all(client, tracks, music_folder, report, progress);
+    const auto uris = resolve_all(client, tracks, music_folder, true, report, progress);
     if (uris.empty()) return report; // don't clear the queue for nothing
 
     std::vector<std::string> commands;

@@ -9,6 +9,16 @@ Right-click some tracks, then **MPD**:
 
 **Playback > MPD** menu: **Open MPD favorites** copies the MPD favorites to a foobar2000 playlist. The other commands control MPD playback (**Play / pause**, **Stop**, **Previous track**, **Next track**). All these commands can be given a keyboard shortcut.
 
+**MPD Favorites** panel: shows the favorites inside the foobar2000 window, for example in a tab.
+
+1. Turn on **View > Layout > Enable layout editing mode**.
+2. Right-click the row of tabs, choose **Add New Tab**, then right-click the empty tab and choose **Add New UI Element...**.
+3. Pick **MPD Favorites** and click **OK**.
+4. The tab is called "New Tab". To rename it, right-click it and choose **Rename "New Tab" Tab**.
+5. Turn layout editing mode off, the same way as in step 1.
+
+Double-click a track to play it in foobar2000, or right-click it for more commands. The panel refreshes itself every 30 seconds while it is visible, and F5 refreshes it at once.
+
 The component speaks the MPD protocol and doesn't use UPnP. Sound comes out of the Pi when playback is started on MPD, and out of the PC when it is started normally in foobar2000.
 
 ## Set up the Pi
@@ -31,7 +41,7 @@ Without a password, anyone on the local network can control MPD. To require one,
 2. In **Preferences > Tools > MPD Favorites**, enter the address of the Pi, the port (6600), the playlist name (`Favoris` by default) and the music folder as Windows sees it (for example `\\raspberrypi\music`).
 3. Click **Test connection**.
 
-A track is first identified by its path in the music folder. Otherwise it is looked up in MPD by artist, album and title, and only used if exactly one song matches. Tracks that can't be found are listed.
+A track is first identified by its path in the music folder. Otherwise it is looked up in MPD by artist, album and title, and only used if exactly one song matches. If a track is missing when adding it to the favorites or the queue, the component asks MPD to update its database, waits, and tries again. Tracks that still can't be found are listed.
 
 ## Build
 
